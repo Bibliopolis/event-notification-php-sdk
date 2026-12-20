@@ -28,6 +28,6 @@ class Logger {
      * @param string $message
      */
     public function log($message) {
-        error_log((string) $message);
+        //error_log((string) $message);
     }
 }

@@ -20,9 +20,9 @@
 
 namespace EventNotificationPHPSdk\lib;
 
-use EventNotificationPHPSdk\lib\Utils;
 use EventNotificationPHPSdk\lib\Constants;
 use EventNotificationPHPSdk\lib\Oauth;
+use EventNotificationPHPSdk\lib\Utils;
 use GuzzleHttp\Client as Httpclient;
 
 class Client {
@@ -34,58 +34,113 @@ class Client {
     function __construct() {
         $this->cache = new \LRUCache\LRUCache(1000);
         $this->constants = new Constants();
-		//$this->utils = new Utils($this->cache);
+		$this->utils = new Utils($this->cache);
     }
 
-	private function getEndpoint($endpoint, $environment)
-	{
-		$notificationApiEndpoint = sprintf($environment === $this->constants::ENVIRONMENT['SANDBOX'] ?
-			$this->constants::NOTIFICATION_ENDPOINT_SANDBOX :
-			$this->constants::NOTIFICATION_ENDPOINT_PRODUCTION, $this->constants::VERSION, $endpoint);
-		return $notificationApiEndpoint;
+	/**
+	 * Create a destination to subscribe to for an eBay Notification.
+	 *
+	 * @param array $body
+	 * @param array $config
+	 * @return string public key
+	 */
+	public function createDestination(array $body, array $config) {
+		$cacheId = 'destination_' . strtolower($body['name']);
+		$this->utils->processCache($cacheId);
+		try {
+			$uri = $this->utils->getEndpoint('destination', $config['environment']);
+			$accessToken = $this->getAppToken($config);
+			$headers = array(
+				'Authorization' => $this->constants::BEARER.$accessToken,
+				'Content-Type' => $this->constants::HEADERS['APPLICATION_JSON']
+			);
+			$httpclient = new Httpclient();
+			$notificationApiResponse = $httpclient->post($uri, [
+				'headers' => $headers,
+				'body' => json_encode($body),
+			]);
+			if ($notificationApiResponse === null || $notificationApiResponse->getStatusCode() !== $this->constants::HTTP_STATUS_CODE['OK']) {
+				throw new \Exception("Create destination failed with " . $notificationApiResponse->getStatusCode() . " for " . $uri);
+			}
+			$responseBody = json_decode($notificationApiResponse->getBody(), true);
+			$this->cache->put($cacheId, $notificationApiResponse->getBody()->getContents());
+			return $responseBody;
+		} catch(\Exception $e) {
+			throw $e;
+		}
 	}
 
-	private function appendEndpoint($endpoint, $params)
-	{
-		if (empty($params))
-			return $endpoint;
-		$notificationApiEndpoint = $endpoint;
-		$notificationApiEndpoint .= '?';
-		foreach ($params as $key => $value) {
-			$notificationApiEndpoint .= $key . '=' . $value . '&';
+	/**
+	 * Create a subscription for eBay Notification API.
+	 *
+	 * @param array $body
+	 * @param array $config
+	 * @return string public key
+	 */
+	public function createSubscription(array $body, array $config) {
+		$cacheId = 'subscription_' . strtolower($body['topicId']);
+		$this->utils->processCache($cacheId);
+		try {
+			$uri = $this->utils->getEndpoint('subscription', $config['environment']);
+			$accessToken = $this->getAppToken($config);
+			$headers = array(
+				'Authorization' => $this->constants::BEARER.$accessToken,
+				'Content-Type' => $this->constants::HEADERS['APPLICATION_JSON']
+			);
+			$httpclient = new Httpclient();
+			$notificationApiResponse = $httpclient->post($uri, [
+				'headers' => $headers,
+				'body' => json_encode($body),
+			]);
+			if ($notificationApiResponse === null || $notificationApiResponse->getStatusCode() !== $this->constants::HTTP_STATUS_CODE['OK']) {
+				throw new \Exception("Create subscription failed with " . $notificationApiResponse->getStatusCode() . " for " . $uri);
+			}
+			$responseBody = json_decode($notificationApiResponse->getBody(), true);
+			$this->cache->put($cacheId, $notificationApiResponse->getBody()->getContents());
+			return $responseBody;
+		} catch(\Exception $e) {
+			throw $e;
 		}
-		return trim($notificationApiEndpoint, '&');
 	}
 
-	private function processCache($cacheId)
-	{
-		$$cacheId = $this->cache->get($cacheId);
-		if ($$cacheId !== null) {
-			return $$cacheId;
-		}
+	/**
+	 * Get app token.
+	 *
+	 * @param array $config
+	 * @return application token
+	 */
+	private function getAppToken($config) {
+		$this->oauth = new Oauth(array(
+			'clientId' => $config['clientId'],
+			'clientSecret' => $config['clientSecret'],
+			'env' => $config['environment'],
+			'redirectUri' => ''
+		));
+		$token = $this->oauth->getApplicationToken($config['environment']);
+		return $token;
 	}
 
 	/**
 	 * Get all possible destinations for eBay Notification API.
 	 *
-	 * @param string $keyId
+	 * @param array $params
 	 * @param array $config
 	 * @return string public key
 	 */
 	public function getDestinations($params, $config) {
 		$cacheId = 'destinations';
-		$this->processCache($cacheId);
+		$this->utils->processCache($cacheId);
 		try {
-			$notificationApiEndpoint = $this->getEndpoint('destination', $config['environment']);
+			$notificationApiEndpoint = $this->utils->getEndpoint('destination', $config['environment']);
 			$accessToken = $this->getAppToken($config);
-			$uri = $this->appendEndpoint($notificationApiEndpoint, $params);
+			$uri = $this->utils->appendEndpoint($notificationApiEndpoint, $params);
 			$headers = array(
 				'Authorization' => $this->constants::BEARER.$accessToken,
 				'Content-Type' => $this->constants::HEADERS['APPLICATION_JSON']
 			);
 			$httpclient = new Httpclient();
 			$notificationApiResponse = $httpclient->get($uri, [
-				'headers' => $headers
+				'headers' => $headers,
 			]);
 			if ($notificationApiResponse === null || $notificationApiResponse->getStatusCode() !== $this->constants::HTTP_STATUS_CODE['OK']) {
 				throw new \Exception("Get destinations failed with " . $notificationApiResponse->getStatusCode() . " for " . $uri);
@@ -122,7 +177,7 @@ class Client {
             );
             $httpclient = new Httpclient();
             $notificationApiResponse = $httpclient->get($uri, [
-                'headers' => $headers
+                'headers' => $headers,
             ]);
             if ($notificationApiResponse === null || $notificationApiResponse->getStatusCode() !== $this->constants::HTTP_STATUS_CODE['OK']) {
                 throw new \Exception("Public key retrieval failed with " . $notificationApiResponse->getStatusCode() . " for " . $uri);
@@ -134,21 +189,5 @@ class Client {
             throw $e;
         }
     }
-
-    /**
-     * Get app token.
-     * 
-     * @param array $config
-     * @return application token
-     */
-    private function getAppToken($config) {
-        $this->oauth = new Oauth(array(
-            'clientId' => $config['clientId'],
-            'clientSecret' => $config['clientSecret'],
-            'env' => $config['environment'],
-            'redirectUri' => ''
-        ));
-        $token = $this->oauth->getApplicationToken($config['environment']);
-        return $token;
-    }
 }
+

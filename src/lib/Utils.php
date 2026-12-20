@@ -19,7 +19,6 @@
  */
 
 namespace EventNotificationPHPSdk\lib;
-
 use EventNotificationPHPSdk\lib\Constants;
 
 class Utils
@@ -33,13 +32,6 @@ class Utils
 		$this->constants = new Constants();
 	}
 
-	public function getEndpoint($endpoint, $environment)
-	{
-		$notificationApiEndpoint = sprintf($environment === $this->constants::ENVIRONMENT['SANDBOX'] ?
-			$this->constants::NOTIFICATION_ENDPOINT_SANDBOX :
-			$this->constants::NOTIFICATION_API_ENDPOINT_PRODUCTION, $this->constants::VERSION, $endpoint);
-	}
-
 	public function appendEndpoint($endpoint, $params)
 	{
 		if (empty($params))
@@ -49,6 +41,14 @@ class Utils
 		foreach ($params as $key => $value) {
 			$notificationApiEndpoint .= $key . '=' . $value . '&';
 		}
+		return trim($notificationApiEndpoint, '&');
+	}
+
+	public function getEndpoint($endpoint, $environment)
+	{
+		$notificationApiEndpoint = sprintf($environment === $this->constants::ENVIRONMENT['SANDBOX'] ?
+			$this->constants::NOTIFICATION_ENDPOINT_SANDBOX :
+			$this->constants::NOTIFICATION_ENDPOINT_PRODUCTION, $this->constants::VERSION, $endpoint);
 		return $notificationApiEndpoint;
 	}
 

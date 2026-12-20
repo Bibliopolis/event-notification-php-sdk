@@ -55,6 +55,12 @@ class Constants {
 		'MARKETPLACE_ACCOUNT_DELETION' => 'MARKETPLACE_ACCOUNT_DELETION',
 		'RETURN_CLOSED' => 'RETURN_CLOSED'
     ];
+
+	const DESTINATION_STATUSES = [
+		'ENABLED' => 'ENABLED',
+		'DISABLED' => 'DISABLED',
+		'MARKED_DOWN' => 'MARKED_DOWN'
+	];
 	const VERSION = 'v1';
     const X_EBAY_SIGNATURE = 'x-ebay-signature';
 }
